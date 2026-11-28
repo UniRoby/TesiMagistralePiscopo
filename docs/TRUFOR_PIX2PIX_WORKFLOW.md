@@ -14,6 +14,12 @@ Gli split sono quelli di `metadata/m3dsynth/sets.csv`. Il training comprende tut
 
 Questi sono i conteggi nei metadati della repository. `prepare` verifica che i file corrispondenti esistano sul PC del laboratorio. Un caso mancante blocca la preparazione e mostra il percorso: non viene rimosso dal dataset senza avviso.
 
+Se una CT manipolata ha una maschera interamente vuota, manca una regione positiva utilizzabile per la localizzazione. `prepare` registra il caso e continua la verifica degli altri volumi. Al termine scrive `manifest.preparation.json`, con ID, split, percorsi, coordinate dichiarate nei metadati, dimensioni e motivo dell'anomalia. Con la modalità predefinita `--empty-mask-policy error`, non scrive un nuovo manifest quando trova queste maschere. Le coordinate nel report servono alla diagnosi e non vengono usate per inventare la ground truth.
+
+Per proseguire con un insieme filtrato, si può scegliere esplicitamente `--empty-mask-policy exclude`. L'esclusione riguarda soltanto le CT manipolate con maschera completamente vuota; file mancanti, maschere incompatibili e altre anomalie continuano a bloccare la preparazione. I negativi autentici rimangono nel dataset. Elenco delle esclusioni e conteggi vengono conservati nel manifest, nel protocollo dei run e nei report di valutazione. Tutti e tre i run devono usare lo stesso manifest.
+
+Questo filtro modifica il protocollo rispetto all'uso integrale dei metadati ufficiali. Le esclusioni vanno riportate nella tesi, separate per split; prima di confrontare i numeri con il paper bisogna verificare come siano stati trattati quei casi dagli autori. Se si ripristinano successivamente le annotazioni corrette, ripetere `prepare`: la cache delle serie modificate viene invalidata e cambia l'identificativo del dataset.
+
 Per ogni CT vengono calcolati i percentili 1 e 99 dei voxel non nulli. Un istogramma dei valori interi permette di leggere una slice alla volta e riprodurre l'interpolazione lineare di `numpy.percentile`. Tutte le slice della CT usano gli stessi limiti. I valori normalizzati vengono limitati all'intervallo [0,1]. Per una scansione costante si usa un denominatore minimo di `1e-6`.
 
 I percentili e le informazioni sulle maschere sono salvati in `outputs/trufor/cache/percentiles`. La chiave comprende percorsi, dimensioni dei file, timestamp e parametri della normalizzazione. La cache sopravvive ai riavvii ed è condivisa dai tre run. Se cambia un input, occorre ripetere `prepare`; le serie invariate riutilizzano la cache. La prima preparazione deve leggere tutte le immagini e può richiedere tempo.
@@ -106,6 +112,16 @@ python -m tesi_m3d.trufor profile --manifest outputs\trufor\manifest.json --outp
 ```
 
 Il manifest viene scritto soltanto dopo la verifica di tutte le serie. Attendere il messaggio `Preparation complete` prima del profiling. Se `prepare` si interrompe, ripetere lo stesso comando: la cache dei percentili delle serie già completate viene riutilizzata. Se il manifest è stato salvato con un altro nome o in un'altra cartella, indicare quel file con `--manifest`. I percorsi relativi vengono risolti dalla directory corrente di PowerShell.
+
+Se il report rileva maschere vuote e si sceglie di escluderle dal confronto di localizzazione:
+
+```powershell
+python -m tesi_m3d.trufor prepare --data-root "$ctRoot" --real-scan-root "$realCtRoot" --output outputs\trufor\manifest.json --empty-mask-policy exclude
+if ($LASTEXITCODE -ne 0) { throw 'Preparazione non completata.' }
+Get-Content outputs\trufor\manifest.preparation.json
+```
+
+Anche i casi con maschera vuota vengono conservati nella cache diagnostica, così ripetere la preparazione con una politica diversa non richiede di decodificarli di nuovo. L'esclusione non modifica o elimina i file del dataset.
 
 Nei metadati i record autentici precedono quelli Pix2Pix: i primi 470 casi del training deduplicato sono autentici. Vedere quei casi completati non conferma che `$ctRoot` punti alle immagini manipolate. `prepare` controlla la presenza della prima TIFF di ogni scansione e maschera Pix2Pix prima di iniziare il calcolo dei percentili.
 

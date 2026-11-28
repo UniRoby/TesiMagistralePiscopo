@@ -150,6 +150,49 @@ def test_mask_alignment_and_gaps(tmp_path):
         data.slice_paths(scan)
 
 
+def test_empty_masks_are_reported_cached_and_explicitly_excluded(tmp_path, monkeypatch):
+    from tesi_m3d.dataset import M3DSynthRecord
+    records = [M3DSynthRecord(name, "inj", mod, "patient", "series", 0, 1, 1, "train")
+               for name, mod in (("empty1", "pix2pix"), ("valid", "real"),
+                                 ("empty2", "pix2pix"), ("valid", "pix2pix"))]
+    monkeypatch.setattr(data, "read_records", lambda _: records)
+    (tmp_path / "LIDC.csv").write_text(
+        "orig_id,sdir_id,spacing_z,spacing_y,spacing_x\npatient,series,2.5,1,1\n")
+    image = np.ones((4, 4), dtype=np.uint16)
+    for record in records:
+        write_stack(tmp_path / record.mod / "scan" / record.img_id, [image, image])
+        if not record.is_real:
+            mask = np.full((4, 4), record.img_id == "valid", dtype=bool)
+            write_stack(tmp_path / record.mod / "label" / record.img_id, [mask, mask])
+    output = tmp_path / "manifest.json"
+    args = (tmp_path, tmp_path, None, tmp_path / "cache", output)
+    with pytest.raises(ValueError, match="Found 2 manipulated CTs with empty masks"):
+        data.prepare(*args)
+    assert not output.exists()
+    report = json.loads(output.with_suffix(".preparation.json").read_text())
+    assert report["status"] == "blocked_empty_masks"
+    assert report["counts"]["train"] == {"included": 2, "empty_masks": 2}
+    assert {e["id"] for e in report["exclusions"]} == {"pix2pix/empty1", "pix2pix/empty2"}
+    with monkeypatch.context() as cache_check:
+        cache_check.setattr(Image, "open", lambda *_: pytest.fail("Empty-mask audit lost the percentile cache"))
+        with pytest.raises(data.EmptyManipulationMaskError):
+            data.inspect_scan(tmp_path / "pix2pix/scan/empty1", tmp_path / "cache",
+                              tmp_path / "pix2pix/label/empty1")
+        manifest = data.prepare(*args, empty_mask_policy="exclude")
+    assert data.load_manifest(output) == manifest
+    assert {e["id"] for e in manifest["entries"]} == {"pix2pix/valid", "real/valid"}
+    assert len(manifest["exclusions"]) == 2
+    for entry in manifest["entries"]:
+        assert entry["real"] or entry["positives"]
+    assert len(data.epoch_samples(manifest["entries"], 0, 42)) == 8
+    # Repaired annotations must rejoin the dataset and change its fingerprint.
+    for name in ("empty1", "empty2"):
+        Image.fromarray(image > 0).save(tmp_path / "pix2pix/label" / name / "slide0000.tiff")
+    repaired = data.prepare(*args)
+    assert len(repaired["entries"]) == 4 and repaired["exclusions"] == []
+    assert repaired["fingerprint"] != manifest["fingerprint"]
+
+
 def test_sample_coverage_context_and_workers(manifest):
     entries = [e for e in manifest["entries"] if e["split"] == "train"]
     tokens = data.epoch_samples(entries, 0, 42)

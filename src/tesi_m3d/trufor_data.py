@@ -69,6 +69,12 @@ def histogram_percentiles(histogram):
     return result
 
 
+class EmptyManipulationMaskError(ValueError):
+    def __init__(self, mask_dir, info):
+        super().__init__(f"Manipulated CT has an empty mask: {mask_dir}")
+        self.info = info
+
+
 def inspect_scan(directory, cache_dir, mask_dir=None):
     paths = slice_paths(directory)
     masks = slice_paths(mask_dir) if mask_dir else []
@@ -84,9 +90,15 @@ def inspect_scan(directory, cache_dir, mask_dir=None):
                     and len(result["shape"]) == 3 and result["shape"][0] == len(paths)
                     and all(0 <= z < len(paths) for z in result["positives"])
                     and "trimmed_empty_masks" in result):
-                return result
+                cached_result = result
+            else:
+                cached_result = None
         except (ValueError, KeyError, TypeError):
-            pass
+            cached_result = None
+        if cached_result is not None:
+            if masks and not cached_result["positives"]:
+                raise EmptyManipulationMaskError(mask_dir, cached_result)
+            return cached_result
     hist = np.zeros(65536, dtype=np.int64)
     shape = None
     for path in paths:
@@ -110,16 +122,18 @@ def inspect_scan(directory, cache_dir, mask_dir=None):
             if z >= len(paths):
                 raise ValueError(f"Alignment would discard positive mask: {path}")
             positives.append(z)
-    if masks and not positives:
-        raise ValueError(f"Manipulated CT has an empty mask: {mask_dir}")
     result = dict(signature=signature, shape=[len(paths), *shape],
                   bounds=histogram_percentiles(hist), positives=positives,
                   trimmed_empty_masks=max(0, len(masks) - len(paths)))
     atomic_json(cache, result)
+    if masks and not positives:
+        raise EmptyManipulationMaskError(mask_dir, result)
     return result
 
 
-def prepare(metadata_dir, data_root, real_scan_root, cache_dir, output):
+def prepare(metadata_dir, data_root, real_scan_root, cache_dir, output, empty_mask_policy="error"):
+    if empty_mask_policy not in ("error", "exclude"):
+        raise ValueError("empty_mask_policy must be error or exclude")
     metadata_dir = Path(metadata_dir)
     records = read_records(metadata_dir)
     groups = cross_generator_records(records, ["pix2pix"], ["pix2pix"])
@@ -141,7 +155,8 @@ def prepare(metadata_dir, data_root, real_scan_root, cache_dir, output):
         spacing = {(r["orig_id"], r["sdir_id"]):
                    [float(r[f"spacing_{axis}"]) for axis in "zyx"]
                    for r in csv.DictReader(stream)}
-    entries, seen = [], set()
+    entries, seen, exclusions = [], set(), []
+    report_path = Path(output).with_suffix(".preparation.json")
     for split, rows in groups.items():
         for r in rows:
             identity = (r.orig_id, r.sdir_id)
@@ -162,7 +177,17 @@ def prepare(metadata_dir, data_root, real_scan_root, cache_dir, output):
             physical = spacing[identity]
             if not all(np.isfinite(v) and v > 0 for v in physical):
                 raise ValueError(f"Invalid spacing for {identity}")
-            info = inspect_scan(directory, cache_dir, mask)
+            try:
+                info = inspect_scan(directory, cache_dir, mask)
+            except EmptyManipulationMaskError as exc:
+                exclusions.append(dict(id=f"{r.mod}/{r.img_id}", split=split, kind=r.ty,
+                    orig_id=r.orig_id, sdir_id=r.sdir_id, reason="empty_manipulation_mask",
+                    scan=str(directory.resolve()), mask=str(mask.resolve()),
+                    metadata_coord_zyx=list(r.coord), **exc.info))
+                atomic_json(report_path, dict(status="in_progress", empty_mask_policy=empty_mask_policy,
+                                             exclusions=exclusions))
+                print(f"Empty mask recorded: {split} {r.mod}/{r.img_id}", flush=True)
+                continue
             entries.append(dict(id=f"{r.mod}/{r.img_id}", orig_id=r.orig_id,
                                 sdir_id=r.sdir_id, split=split, real=r.is_real,
                                 kind="real" if r.is_real else r.ty,
@@ -170,9 +195,24 @@ def prepare(metadata_dir, data_root, real_scan_root, cache_dir, output):
                                 mask=str(mask.resolve()) if mask else None,
                                 spacing=physical, **info))
             print(f"Prepared {len(entries)}: {split} {entries[-1]['id']}", flush=True)
-    manifest = dict(version=1, entries=entries, fingerprint=digest(entries))
+    counts = {split: dict(included=sum(e["split"] == split for e in entries),
+                          empty_masks=sum(e["split"] == split for e in exclusions))
+              for split in groups}
+    blocked = bool(exclusions) and empty_mask_policy == "error"
+    atomic_json(report_path, dict(status="blocked_empty_masks" if blocked else "complete",
+                empty_mask_policy=empty_mask_policy, counts=counts, exclusions=exclusions))
+    if blocked:
+        raise ValueError(
+            f"Found {len(exclusions)} manipulated CTs with empty masks. Report: {report_path.resolve()}\n"
+            "No new manifest was written. Restore the annotations, or explicitly rerun prepare with "
+            "--empty-mask-policy exclude to use a documented filtered localization dataset. "
+            "Cached CTs, including empty-mask cases, will not be decoded again."
+        )
+    manifest = dict(version=1, entries=entries, fingerprint=digest(entries),
+                    empty_mask_policy=empty_mask_policy, exclusions=exclusions)
     atomic_json(output, manifest)
-    print(f"Preparation complete: {len(entries)} volumes. Manifest: {Path(output).resolve()}", flush=True)
+    print(f"Preparation complete: {len(entries)} volumes, {len(exclusions)} empty-mask exclusions. "
+          f"Manifest: {Path(output).resolve()}", flush=True)
     return manifest
 
 

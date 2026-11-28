@@ -201,6 +201,7 @@ def train(manifest, config, upstream, official_weights, output, mode, stage,
         seed_everything(config["seed"])
     output.mkdir(parents=True, exist_ok=True)
     atomic_json(output / "protocol.json", dict(**contract, run_id=run_id,
+                dataset_exclusions=manifest.get("exclusions", []),
                 train_volumes=len(entries), presentations_per_epoch=4 * len(entries),
                 total_updates=total_updates, validation_panel=[e["id"] for e in panel]))
     sampler = []

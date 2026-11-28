@@ -73,7 +73,8 @@ def evaluate(args, manifest, device):
         atomic_json(output / "calibration.json", dict(identity=identity, split="valid", complete=True,
                     threshold=threshold, objective="macro F1 on manipulated whole volumes",
                     volumes=len(rows)))
-    report = dict(identity=identity, split=args.split, calibrated=summarize(rows, threshold),
+    report = dict(identity=identity, split=args.split,
+                  dataset_exclusions=manifest.get("exclusions", []), calibrated=summarize(rows, threshold),
                   fixed_05=summarize(rows, 0.5))
     atomic_json(output / "report.json", report)
     print(json.dumps(report["calibrated"]["groups"], indent=2))
@@ -172,6 +173,8 @@ def parser():
     p.add_argument("--real-scan-root")
     p.add_argument("--cache-dir", default="outputs/trufor/cache")
     p.add_argument("--output", default="outputs/trufor/manifest.json")
+    p.add_argument("--empty-mask-policy", choices=("error", "exclude"), default="error",
+                   help="Report all empty manipulation masks; optionally exclude them explicitly")
     for name in ("profile", "train", "evaluate", "predict"):
         p = commands.add_parser(name)
         p.add_argument("--upstream", default="external/TruFor")
@@ -207,7 +210,8 @@ def parser():
 def main(argv=None):
     args = parser().parse_args(argv)
     if args.command == "prepare":
-        prepare(args.metadata_dir, args.data_root, args.real_scan_root, args.cache_dir, args.output)
+        prepare(args.metadata_dir, args.data_root, args.real_scan_root, args.cache_dir, args.output,
+                args.empty_mask_policy)
         return
     device = torch.device(args.device)
     if device.type == "cuda" and not torch.cuda.is_available():
