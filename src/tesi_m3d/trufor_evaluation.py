@@ -74,7 +74,7 @@ def evaluate_volumes(model, entries, device, output, identity, expired=lambda: F
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
     rows = []
-    for entry in entries:
+    for index, entry in enumerate(entries, 1):
         key = digest([identity, entry["signature"], entry["id"]])
         destination = output / f"{key}.json"
         if destination.exists():
@@ -98,8 +98,8 @@ def evaluate_volumes(model, entries, device, output, identity, expired=lambda: F
                        voxels=int(np.prod(entry["shape"])), preview_z=z,
                        preview=str(output / f"{key}.png"))
             atomic_json(destination, row)
-            print(f"Evaluated {entry['id']}", flush=True)
         rows.append(row)
+        print(f"Evaluated {index}/{len(entries)}: {entry['id']}", flush=True)
     return rows
 
 

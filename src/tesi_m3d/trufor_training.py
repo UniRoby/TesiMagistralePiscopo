@@ -226,6 +226,8 @@ def train(manifest, config, upstream, official_weights, output, mode, stage,
             return
         tokens = epoch_samples(entries, progress["epoch"], config["seed"])
         if progress["phase"] == "train":
+            print(f"{mode} epoch={progress['epoch'] + 1}/{epochs} "
+                  f"samples={progress['cursor']}/{len(tokens)} (starting or resuming)", flush=True)
             sampler[:] = tokens[progress["cursor"]:]
             model.train()
             optimizer.zero_grad(set_to_none=True)
@@ -252,8 +254,11 @@ def train(manifest, config, upstream, official_weights, output, mode, stage,
                 progress["step"] += 1
                 in_group = 0
                 group_size = min(config["accumulation_steps"], len(tokens) - progress["cursor"])
-                if progress["step"] % 10 == 0:
+                if progress["step"] % 10 == 0 or progress["cursor"] == len(tokens):
+                    filled = 20 * progress["cursor"] // len(tokens)
+                    percent = 100 * progress["cursor"] / len(tokens)
                     print(f"{mode} epoch={progress['epoch'] + 1}/{epochs} "
+                          f"[{'#' * filled}{'-' * (20 - filled)}] {percent:5.1f}% "
                           f"samples={progress['cursor']}/{len(tokens)} updates={progress['step']}/{total_updates} "
                           f"loss={progress['loss_sum'] / progress['cursor']:.5f}", flush=True)
                 if progress["step"] % config["checkpoint_steps"] == 0 or time.monotonic() - clock >= 600:
@@ -265,6 +270,7 @@ def train(manifest, config, upstream, official_weights, output, mode, stage,
             progress["phase"] = "validate"
             save()
         validation_dir = output / "validation" / f"epoch-{progress['epoch'] + 1:03d}"
+        print(f"Validation epoch={progress['epoch'] + 1}/{epochs}: {len(panel)} volumes", flush=True)
         rows = evaluate_volumes(model, panel, device, validation_dir,
                                 [run_id, progress["epoch"], manifest["fingerprint"]], budget.expired)
         if rows is None:

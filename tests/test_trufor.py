@@ -286,7 +286,7 @@ class Budget:
         return self.calls >= self.stop_at
 
 
-def test_training_resume_exact_and_continuation(manifest, tmp_path, monkeypatch):
+def test_training_resume_exact_and_continuation(manifest, tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(training, "build_model", tiny_model)
     config = {**training.DEFAULTS, "adapt_epochs": 1, "continuation_epochs": 1,
               "num_workers": 0, "accumulation_steps": 2}
@@ -300,6 +300,10 @@ def test_training_resume_exact_and_continuation(manifest, tmp_path, monkeypatch)
     paused = training.load_checkpoint(split / "last.pt")
     assert paused["progress"]["cursor"] == 2
     run(split, resume=True)
+    output_text = capsys.readouterr().out
+    assert "samples=2/8 (starting or resuming)" in output_text
+    assert "[####################] 100.0% samples=8/8" in output_text
+    assert "Evaluated 1/2:" in output_text
     first, second = training.load_checkpoint(full / "last.pt"), training.load_checkpoint(split / "last.pt")
     assert second["progress"]["phase"] == "complete"
     for key in first["model"]:
