@@ -105,6 +105,25 @@ def test_existing_manifest_still_loads(tmp_path, manifest):
     assert data.load_manifest(path) == manifest
 
 
+@pytest.mark.parametrize("is_file", [False, True])
+def test_missing_upstream_explains_setup_before_running_git(tmp_path, monkeypatch, is_file):
+    from tesi_m3d import trufor_model as model
+    root = tmp_path / "external" / "TruFor"
+    if is_file:
+        root.parent.mkdir()
+        root.write_text("not a directory")
+    def unexpected_git(*args, **kwargs):
+        pytest.fail("Git should not run for a missing source directory")
+    monkeypatch.setattr(model.subprocess, "check_output", unexpected_git)
+    with pytest.raises(FileNotFoundError) as error:
+        model.official_network(root)
+    message = str(error.value)
+    assert str(root.resolve()) in message
+    assert model.UPSTREAM_REVISION in message
+    assert "--upstream" in message
+    assert "do not rerun prepare" in message
+
+
 def test_wrong_pix2pix_root_fails_before_reading_real_cts(tmp_path, monkeypatch):
     from tesi_m3d.dataset import M3DSynthRecord
     records = [M3DSynthRecord("rem_10", "rem", mod, "patient", "series", 0, 0, 0, "train")

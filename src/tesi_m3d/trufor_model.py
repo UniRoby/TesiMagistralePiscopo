@@ -16,8 +16,17 @@ OFFICIAL_WEIGHTS_SHA256 = "ac1d90e329a72e0d66e8665e123a19e94bfae3209c3ef8a4f9ca3
 
 
 def official_network(root):
-    from yacs.config import CfgNode
     root = Path(root).resolve()
+    if not root.is_dir():
+        raise FileNotFoundError(
+            f"Official TruFor source directory not found: {root}. "
+            "It is not included when copying or updating this project. "
+            "Follow docs/TRUFOR_PIX2PIX_WORKFLOW.md to clone "
+            "https://github.com/grip-unina/TruFor.git and check out revision "
+            f"{UPSTREAM_REVISION}, or pass --upstream <existing-TruFor-directory>. "
+            "The prepared manifest and cache can be reused; do not rerun prepare."
+        )
+    from yacs.config import CfgNode
     revision = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
     if revision != UPSTREAM_REVISION:
         raise ValueError(f"Expected TruFor revision {UPSTREAM_REVISION}, found {revision}")
