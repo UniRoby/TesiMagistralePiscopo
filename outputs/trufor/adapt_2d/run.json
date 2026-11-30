@@ -1,10 +1,10 @@
 {
   "run_id": "fa70b7eb-d1a0-435b-ac8f-c1767ac4e473",
-  "epoch": 17,
-  "cursor": 8100,
-  "step": 18234,
-  "phase": "validate",
+  "epoch": 20,
+  "cursor": 0,
+  "step": 20260,
+  "phase": "complete",
   "best": 0.3236223295900015,
-  "loss_sum": 530.0131166199076,
-  "elapsed_seconds": 54007.062663499964
+  "loss_sum": 0.0,
+  "elapsed_seconds": 60702.90699160006
 }
