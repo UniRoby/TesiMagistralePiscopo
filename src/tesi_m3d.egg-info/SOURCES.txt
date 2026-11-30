@@ -12,6 +12,11 @@ src/tesi_m3d/patches.py
 src/tesi_m3d/postprocess.py
 src/tesi_m3d/synthetic.py
 src/tesi_m3d/train.py
+src/tesi_m3d/trufor.py
+src/tesi_m3d/trufor_data.py
+src/tesi_m3d/trufor_evaluation.py
+src/tesi_m3d/trufor_model.py
+src/tesi_m3d/trufor_training.py
 src/tesi_m3d.egg-info/PKG-INFO
 src/tesi_m3d.egg-info/SOURCES.txt
 src/tesi_m3d.egg-info/dependency_links.txt
@@ -24,3 +29,4 @@ tests/test_model.py
 tests/test_patch3d.py
 tests/test_smoke.py
 tests/test_synthetic.py
+tests/test_trufor.py

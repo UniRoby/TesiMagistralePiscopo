@@ -13,3 +13,9 @@ scikit-learn>=1.4
 tqdm>=4.66
 PyYAML>=6
 scipy>=1.11
+
+[trufor]
+torch>=2.6
+timm==1.0.22
+yacs==0.1.8
+PyYAML>=6

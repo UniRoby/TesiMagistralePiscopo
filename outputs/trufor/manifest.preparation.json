@@ -1,0 +1,47 @@
+{
+  "status": "complete",
+  "empty_mask_policy": "exclude",
+  "counts": {
+    "train": {
+      "included": 2025,
+      "empty_masks": 1
+    },
+    "valid": {
+      "included": 519,
+      "empty_masks": 0
+    },
+    "test": {
+      "included": 717,
+      "empty_masks": 0
+    }
+  },
+  "exclusions": [
+    {
+      "id": "pix2pix/inj_1926",
+      "split": "train",
+      "kind": "inj",
+      "orig_id": "LIDC-IDRI-0996",
+      "sdir_id": "30050",
+      "reason": "empty_manipulation_mask",
+      "scan": "C:\\Tesi Magistrale Piscopo\\pix2pix\\scan\\inj_1926",
+      "mask": "C:\\Tesi Magistrale Piscopo\\pix2pix\\label\\inj_1926",
+      "metadata_coord_zyx": [
+        9,
+        343,
+        308
+      ],
+      "signature": "67ba43dc41a926eba3e49a61b80ea93d2ca8a200c131039eca7f25700b2d0ae8",
+      "shape": [
+        231,
+        512,
+        512
+      ],
+      "bounds": [
+        2.0,
+        1694.0
+      ],
+      "positives": [],
+      "trimmed_empty_masks": 33
+    }
+  ]
+}

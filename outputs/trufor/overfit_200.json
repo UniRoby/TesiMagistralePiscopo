@@ -1,0 +1,56 @@
+{
+  "device": "cuda",
+  "config": {
+    "seed": 42,
+    "adapt_epochs": 20,
+    "continuation_epochs": 10,
+    "accumulation_steps": 8,
+    "num_workers": 4,
+    "prefetch_factor": 1,
+    "persistent_workers": true,
+    "pin_memory": true,
+    "encoder_lr": 1e-05,
+    "head_lr": 0.0001,
+    "weight_decay": 0.01,
+    "warmup_fraction": 0.05,
+    "checkpoint_steps": 100
+  },
+  "results": {
+    "2d": {
+      "before": {
+        "loss": 1.3135003447532654,
+        "positive_f1": 0.022534605143151958,
+        "negative_fraction": 0.7980175018310547
+      },
+      "after": {
+        "loss": 0.0234394874425057,
+        "positive_f1": 0.9582293587935337,
+        "negative_fraction": 0.0
+      },
+      "steps": 200,
+      "seconds": 54.49504039995372,
+      "seconds_per_training_slice": 0.2724752019997686,
+      "peak_allocated_bytes": 3384203264,
+      "initial_loading_seconds": 5.452165300026536,
+      "overfit_passed": true
+    },
+    "context": {
+      "before": {
+        "loss": 1.3135003447532654,
+        "positive_f1": 0.022534605143151958,
+        "negative_fraction": 0.7980175018310547
+      },
+      "after": {
+        "loss": 0.02047887258234757,
+        "positive_f1": 0.9640470887686924,
+        "negative_fraction": 0.0
+      },
+      "steps": 200,
+      "seconds": 152.78962059994228,
+      "seconds_per_training_slice": 0.7639481029997114,
+      "peak_allocated_bytes": 3538080256,
+      "initial_loading_seconds": 5.634032900095917,
+      "overfit_passed": true
+    }
+  }
+}

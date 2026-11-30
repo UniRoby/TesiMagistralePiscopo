@@ -14,6 +14,11 @@ Requires-Dist: PyYAML>=6; extra == "train"
 Requires-Dist: scipy>=1.11; extra == "train"
 Provides-Extra: conversion
 Requires-Dist: pydicom>=2.4; extra == "conversion"
+Provides-Extra: trufor
+Requires-Dist: torch>=2.6; extra == "trufor"
+Requires-Dist: timm==1.0.22; extra == "trufor"
+Requires-Dist: yacs==0.1.8; extra == "trufor"
+Requires-Dist: PyYAML>=6; extra == "trufor"
 Provides-Extra: dev
 Requires-Dist: pytest>=8; extra == "dev"
 
@@ -22,6 +27,11 @@ Requires-Dist: pytest>=8; extra == "dev"
 Localizzazione patch-wise 3D di manipolazioni sintetiche locali in volumi CT,
 ispirata a *Localization of Synthetic Manipulations in Western Blot Images* e
 valutata sul dataset M3Dsynth.
+
+Il branch `truFor-custom` aggiunge il confronto fra TruFor 2D adattato a Pix2Pix
+e TruFor con contesto fra slice. Preparazione dei dati, ripresa delle sessioni
+e comandi PowerShell sono descritti in
+[TruFor Pix2Pix: metodo e workflow](docs/TRUFOR_PIX2PIX_WORKFLOW.md).
 
 ## Struttura
 
