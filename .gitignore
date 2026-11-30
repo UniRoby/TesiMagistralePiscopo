@@ -38,6 +38,20 @@ external/
 *.tif
 *.dcm
 
+# Small TruFor experiment reports are reviewable; checkpoints and volume arrays stay ignored.
+!outputs/
+outputs/*
+!outputs/trufor/
+outputs/trufor/*
+!outputs/trufor/*.json
+!outputs/trufor/adapt_2d/
+outputs/trufor/adapt_2d/*
+!outputs/trufor/adapt_2d/*.json
+!outputs/trufor/adapt_2d/validation/
+outputs/trufor/adapt_2d/validation/*
+!outputs/trufor/adapt_2d/validation/**/*.json
+!outputs/trufor/adapt_2d/validation/**/*.png
+
 # OS
 .DS_Store
 
