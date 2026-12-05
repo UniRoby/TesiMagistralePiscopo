@@ -1,0 +1,11 @@
+{
+  "identity": {
+    "checkpoint_sha256": "bd4617b3fa4dc957c9aeef4474b268483353b1805dc0c9eafd5caa30bb05300d",
+    "manifest": "a81ff8bf3916e5718357f09c2ea00f1ec3a121ab926c12a4be4dc32260032c07"
+  },
+  "split": "valid",
+  "complete": true,
+  "threshold": 0.9900000095367432,
+  "objective": "macro F1 on manipulated whole volumes",
+  "volumes": 519
+}
