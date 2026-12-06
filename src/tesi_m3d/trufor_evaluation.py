@@ -28,9 +28,11 @@ def autocast(device):
 
 
 @torch.inference_mode()
-def predict_slices(model, entry, device):
+def predict_slices(model, entry, device, indices=None):
     model.eval()
-    for z in range(entry["shape"][0]):
+    for z in range(entry["shape"][0]) if indices is None else indices:
+        if not 0 <= z < entry["shape"][0]:
+            raise ValueError(f"Slice outside CT: {entry['scan']}, z={z}")
         arrays = slice_input(entry, z, model.context)
         tensors = [torch.from_numpy(a).unsqueeze(0).to(device) for a in arrays]
         with autocast(device):

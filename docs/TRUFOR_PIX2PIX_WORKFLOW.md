@@ -185,6 +185,45 @@ Le anteprime PNG nella cartella `volumes` mostrano, da sinistra, CT, ground trut
 
 Non si inverte la predizione scegliendo l'orientamento migliore mediante ground truth e non si escludono i bordi delle manipolazioni. Il [README di TruFor](https://github.com/grip-unina/TruFor/blob/ae54475df6f41a491d7615100feb19263dec13f7/TruFor_train_test/README.md) descrive convenzioni diverse. Prima di dichiarare un miglioramento rispetto alla tabella M3Dsynth, vanno verificati split, unità di valutazione, selezione delle immagini, gestione dei bordi e soglia usati dagli autori. Il confronto interno 2D/contesto usa invece lo stesso protocollo.
 
+## Verifica visiva appaiata prima del test
+
+Le vecchie anteprime usano la soglia 0,5 e un solo piano per CT. Per confrontare le maschere alle soglie calibrate si può usare `tesi_m3d.trufor_visualize`. Il comando legge `best.pt`, `valid/calibration.json` e `valid/report.json` di ciascuna prosecuzione; verifica gli hash dei checkpoint e il manifest. Carica un modello alla volta sulla GPU e calcola soltanto le slice selezionate.
+
+Per gli stessi 11 casi già esaminati, dalla radice del progetto sul PC del laboratorio:
+
+```powershell
+python -m tesi_m3d.trufor_visualize `
+    --output outputs\trufor\visual_review `
+    --cases pix2pix/inj_1124 pix2pix/inj_1125 pix2pix/inj_2163 pix2pix/inj_156 `
+            pix2pix/rem_52 pix2pix/rem_585 pix2pix/rem_357 pix2pix/rem_137 `
+            real/rem_52 real/inj_1854 real/inj_1617
+```
+
+I percorsi predefiniti sono `outputs/trufor/manifest.json`, `outputs/trufor/continue_2d`, `outputs/trufor/context` ed `external/TruFor`. Se necessario si possono specificare con `--manifest`, `--baseline-run`, `--context-run` e `--upstream`.
+
+Per ogni intervallo contiguo di slice annotate vengono selezionati inizio, centro, fine, i piani immediatamente interni e quelli a una e tre slice all'esterno, quando presenti nella CT. Sono inclusi anche i piani delle vecchie anteprime. Per le CT autentiche si usa l'unione dei piani scelti dalle due valutazioni precedenti e dei rispettivi vicini immediati. Quei piani erano stati scelti massimizzando i pixel positivi a soglia 0,5: non sono necessariamente i massimi a 0,99. Entrambi i modelli vengono eseguiti sugli stessi indici z. Gli indici partono da zero, come i nomi `slide0000.tiff`.
+
+Ogni sottocartella `case-01`, `case-02`, ecc. contiene:
+
+- `compare-zXXXX.png`: CT, annotazione, predizione 2D e predizione con contesto. Nelle predizioni, verde indica un vero positivo, rosso un falso positivo e blu un falso negativo. Le intestazioni riportano soglie e conteggi della singola slice.
+- `2d-zXXXX.png` e `context-zXXXX.png`: maschere binarie alla risoluzione originale, con valori 0 e 255.
+- `slices.json`: identificativo della CT, intervalli annotati, piani selezionati e conteggi per slice. Per una slice con annotazione vuota, F1 e IoU sono `null`; i falsi positivi restano conteggiati.
+
+`review.json` registra checkpoint, soglie, selezione e stato di completamento. La directory di output deve essere nuova; se il comando si interrompe, scegliere una nuova directory per ripeterlo. Non è prevista la ripresa di questa breve verifica.
+
+Il comando accetta soltanto casi di validazione. Le annotazioni servono a selezionare i piani da ispezionare e a colorare gli errori; l'inferenza usa la stessa slice intera e lo stesso contesto del valutatore. Queste immagini non misurano il risultato volumetrico e non vanno usate per scegliere una soglia distinta per ciascuna CT. La finestra di intensità resta quella dei percentili salvati nel manifest. Le probabilità continue non sono esportate.
+
+Per condividere il risultato, aggiungere soltanto PNG e JSON della nuova directory:
+
+```powershell
+Get-ChildItem outputs\trufor\visual_review -Recurse -File |
+    Where-Object { $_.Extension -in '.json', '.png' } |
+    ForEach-Object { git add -f -- $_.FullName }
+git diff --cached --stat
+git commit -m "Add calibrated paired TruFor visual review"
+git push
+```
+
 ## Inferenza su una CT sospetta
 
 Servono soltanto le immagini TIFF, lo spacing, il checkpoint e la soglia già calibrata. Il comando non riceve maschere, coordinate della manipolazione o immagini autentiche appaiate. Lo spacing è nell'ordine z, y, x e va ricavato dai metadati della serie; i valori seguenti sono un esempio da sostituire.
