@@ -30,8 +30,26 @@ def official_network(root):
     revision = subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
     if revision != UPSTREAM_REVISION:
         raise ValueError(f"Expected TruFor revision {UPSTREAM_REVISION}, found {revision}")
-    subprocess.run(["git", "-C", str(root), "diff", "--exit-code", "HEAD", "--",
-                    "TruFor_train_test/lib"], check=True, capture_output=True)
+    encoder_file = root / "TruFor_train_test/lib/models/cmx/encoders/dual_segformer.py"
+    deprecated = "from timm.models.layers import DropPath, to_2tuple, trunc_normal_"
+    supported = "from timm.layers import DropPath, to_2tuple, trunc_normal_"
+    source = encoder_file.read_text()
+    if source.count(deprecated) == 1:
+        subprocess.run(["git", "-C", str(root), "diff", "--exit-code", "HEAD", "--",
+                        "TruFor_train_test/lib"], check=True, capture_output=True)
+        encoder_file.write_text(source.replace(deprecated, supported, 1))
+    elif source.count(supported) == 1:
+        changes = subprocess.check_output(
+            ["git", "-C", str(root), "diff", "--numstat", "HEAD", "--",
+             "TruFor_train_test/lib"], text=True).splitlines()
+        expected = "1\t1\tTruFor_train_test/lib/models/cmx/encoders/dual_segformer.py"
+        original = subprocess.check_output(
+            ["git", "-C", str(root), "show",
+             "HEAD:TruFor_train_test/lib/models/cmx/encoders/dual_segformer.py"], text=True)
+        if changes != [expected] or original.replace(deprecated, supported, 1) != source:
+            raise RuntimeError("Unexpected changes in the pinned TruFor source")
+    else:
+        raise RuntimeError("Could not find TruFor's timm layer import")
     source = root / "TruFor_train_test"
     if "lib" in sys.modules:
         existing = Path(sys.modules["lib"].__file__).resolve()

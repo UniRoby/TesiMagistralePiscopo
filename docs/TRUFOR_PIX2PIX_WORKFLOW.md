@@ -189,6 +189,8 @@ Non si inverte la predizione scegliendo l'orientamento migliore mediante ground 
 
 Le vecchie anteprime usano la soglia 0,5 e un solo piano per CT. Per confrontare le maschere alle soglie calibrate si può usare `tesi_m3d.trufor_visualize`. Il comando legge `best.pt`, `valid/calibration.json` e `valid/report.json` di ciascuna prosecuzione; verifica gli hash dei checkpoint e il manifest. Carica un modello alla volta sulla GPU e calcola soltanto le slice selezionate.
 
+Al primo caricamento del modello, il progetto aggiorna nel checkout locale di TruFor l'import deprecato `timm.models.layers` a `timm.layers`. La revisione upstream resta fissata; il caricamento accetta questa sola modifica e segnala eventuali altre variazioni.
+
 Per gli stessi 11 casi già esaminati, dalla radice del progetto sul PC del laboratorio:
 
 ```powershell
