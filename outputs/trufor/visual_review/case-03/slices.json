@@ -1,0 +1,193 @@
+{
+  "id": "pix2pix/inj_2163",
+  "directory": "case-03",
+  "slices": [
+    69,
+    71,
+    72,
+    73,
+    79,
+    86,
+    87,
+    88,
+    90
+  ],
+  "annotated_intervals": [
+    [
+      72,
+      87
+    ]
+  ],
+  "previous_preview_z": [
+    72,
+    72
+  ],
+  "thresholds": {
+    "2d": 0.9900000095367432,
+    "context": 0.9900000095367432
+  },
+  "measurements": [
+    {
+      "z": 69,
+      "annotation_pixels": 0,
+      "2d": {
+        "tp": 0,
+        "fp": 1422,
+        "fn": 0,
+        "f1": null,
+        "iou": null
+      },
+      "context": {
+        "tp": 0,
+        "fp": 1209,
+        "fn": 0,
+        "f1": null,
+        "iou": null
+      }
+    },
+    {
+      "z": 71,
+      "annotation_pixels": 0,
+      "2d": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "f1": null,
+        "iou": null
+      },
+      "context": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "f1": null,
+        "iou": null
+      }
+    },
+    {
+      "z": 72,
+      "annotation_pixels": 2116,
+      "2d": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 2116,
+        "f1": 0.0,
+        "iou": 0.0
+      },
+      "context": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 2116,
+        "f1": 0.0,
+        "iou": 0.0
+      }
+    },
+    {
+      "z": 73,
+      "annotation_pixels": 2116,
+      "2d": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 2116,
+        "f1": 0.0,
+        "iou": 0.0
+      },
+      "context": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 2116,
+        "f1": 0.0,
+        "iou": 0.0
+      }
+    },
+    {
+      "z": 79,
+      "annotation_pixels": 2116,
+      "2d": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 2116,
+        "f1": 0.0,
+        "iou": 0.0
+      },
+      "context": {
+        "tp": 113,
+        "fp": 0,
+        "fn": 2003,
+        "f1": 0.10139075818752805,
+        "iou": 0.05340264650283554
+      }
+    },
+    {
+      "z": 86,
+      "annotation_pixels": 2116,
+      "2d": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 2116,
+        "f1": 0.0,
+        "iou": 0.0
+      },
+      "context": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 2116,
+        "f1": 0.0,
+        "iou": 0.0
+      }
+    },
+    {
+      "z": 87,
+      "annotation_pixels": 2116,
+      "2d": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 2116,
+        "f1": 0.0,
+        "iou": 0.0
+      },
+      "context": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 2116,
+        "f1": 0.0,
+        "iou": 0.0
+      }
+    },
+    {
+      "z": 88,
+      "annotation_pixels": 0,
+      "2d": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "f1": null,
+        "iou": null
+      },
+      "context": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "f1": null,
+        "iou": null
+      }
+    },
+    {
+      "z": 90,
+      "annotation_pixels": 0,
+      "2d": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "f1": null,
+        "iou": null
+      },
+      "context": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "f1": null,
+        "iou": null
+      }
+    }
+  ]
+}

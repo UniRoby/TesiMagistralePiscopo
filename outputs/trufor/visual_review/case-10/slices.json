@@ -1,0 +1,74 @@
+{
+  "id": "real/inj_1854",
+  "directory": "case-10",
+  "slices": [
+    254,
+    255,
+    256
+  ],
+  "annotated_intervals": [],
+  "previous_preview_z": [
+    255,
+    255
+  ],
+  "thresholds": {
+    "2d": 0.9900000095367432,
+    "context": 0.9900000095367432
+  },
+  "measurements": [
+    {
+      "z": 254,
+      "annotation_pixels": 0,
+      "2d": {
+        "tp": 0,
+        "fp": 90,
+        "fn": 0,
+        "f1": null,
+        "iou": null
+      },
+      "context": {
+        "tp": 0,
+        "fp": 111,
+        "fn": 0,
+        "f1": null,
+        "iou": null
+      }
+    },
+    {
+      "z": 255,
+      "annotation_pixels": 0,
+      "2d": {
+        "tp": 0,
+        "fp": 67,
+        "fn": 0,
+        "f1": null,
+        "iou": null
+      },
+      "context": {
+        "tp": 0,
+        "fp": 1243,
+        "fn": 0,
+        "f1": null,
+        "iou": null
+      }
+    },
+    {
+      "z": 256,
+      "annotation_pixels": 0,
+      "2d": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "f1": null,
+        "iou": null
+      },
+      "context": {
+        "tp": 0,
+        "fp": 1232,
+        "fn": 0,
+        "f1": null,
+        "iou": null
+      }
+    }
+  ]
+}

@@ -1,0 +1,131 @@
+{
+  "id": "real/rem_52",
+  "directory": "case-09",
+  "slices": [
+    95,
+    96,
+    97,
+    171,
+    172,
+    173
+  ],
+  "annotated_intervals": [],
+  "previous_preview_z": [
+    96,
+    172
+  ],
+  "thresholds": {
+    "2d": 0.9900000095367432,
+    "context": 0.9900000095367432
+  },
+  "measurements": [
+    {
+      "z": 95,
+      "annotation_pixels": 0,
+      "2d": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "f1": null,
+        "iou": null
+      },
+      "context": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "f1": null,
+        "iou": null
+      }
+    },
+    {
+      "z": 96,
+      "annotation_pixels": 0,
+      "2d": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "f1": null,
+        "iou": null
+      },
+      "context": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "f1": null,
+        "iou": null
+      }
+    },
+    {
+      "z": 97,
+      "annotation_pixels": 0,
+      "2d": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "f1": null,
+        "iou": null
+      },
+      "context": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "f1": null,
+        "iou": null
+      }
+    },
+    {
+      "z": 171,
+      "annotation_pixels": 0,
+      "2d": {
+        "tp": 0,
+        "fp": 59,
+        "fn": 0,
+        "f1": null,
+        "iou": null
+      },
+      "context": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 0,
+        "f1": null,
+        "iou": null
+      }
+    },
+    {
+      "z": 172,
+      "annotation_pixels": 0,
+      "2d": {
+        "tp": 0,
+        "fp": 1087,
+        "fn": 0,
+        "f1": null,
+        "iou": null
+      },
+      "context": {
+        "tp": 0,
+        "fp": 854,
+        "fn": 0,
+        "f1": null,
+        "iou": null
+      }
+    },
+    {
+      "z": 173,
+      "annotation_pixels": 0,
+      "2d": {
+        "tp": 0,
+        "fp": 1298,
+        "fn": 0,
+        "f1": null,
+        "iou": null
+      },
+      "context": {
+        "tp": 0,
+        "fp": 1115,
+        "fn": 0,
+        "f1": null,
+        "iou": null
+      }
+    }
+  ]
+}
