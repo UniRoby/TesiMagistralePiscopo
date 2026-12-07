@@ -14,7 +14,7 @@ import yaml
 from .dataset import read_records
 from .trufor import restored_model, verify_inputs
 from .trufor_data import atomic_json, inspect_scan, load_manifest
-from .trufor_evaluation import file_hash, select_threshold
+from .trufor_evaluation import autocast, file_hash, select_threshold
 from .trufor_refine_data import (base_probability, cache_contract, checked_config,
     load_volume, patch_plan, preparation_summary, prepare_cache)
 from .trufor_refine_evaluation import evaluate_refiner, summarized, validate_calibration
@@ -113,14 +113,17 @@ def profile(args, manifest, config, source_contract, device):
     tiled = np.empty((PATCH,) * 3, dtype=np.float32)
     for slices, p in refine_tiles(model, small[0], small[1], spacing[0], device, (16, 16, 16)):
         tiled[slices] = p
-    direct = prediction[0, 0, HALO:HALO+CORE, HALO:HALO+CORE, HALO:HALO+CORE].numpy()
+    with torch.no_grad(), autocast(device):
+        direct = model(batch[0][:1].to(device), batch[-1][:1].to(device)).sigmoid().cpu()
+    precision_error = float((direct - prediction[:1]).abs().max())
+    direct = direct[0, 0, HALO:HALO+CORE, HALO:HALO+CORE, HALO:HALO+CORE].numpy()
     tile_error = float(np.max(np.abs(tiled[HALO:HALO+CORE, HALO:HALO+CORE, HALO:HALO+CORE] - direct)))
     passed = f1 >= .8 and negative_fraction <= .01 and after <= before / 2
     report = dict(contract=source_contract, steps=n, before_loss=before, after_loss=after,
                   positive_f1_05=f1, negative_fraction_05=negative_fraction,
                   positive_f1_099=2 * tp_099 / max(1, 2 * tp_099 + fp_099 + fn_099),
                   negative_fraction_099=float((pred_099 & valid)[~positive].sum() / valid[~positive].sum().clamp_min(1)),
-                  identity_max_error=identity_error, tile_max_error=tile_error,
+                  identity_max_error=identity_error, tile_max_error=tile_error, precision_max_error=precision_error,
                   geometry_passed=identity_error <= 2e-6 and tile_error <= .005,
                   overfit_passed=passed if args.overfit_steps else None,
                   seconds=seconds, seconds_per_training_patch=seconds / (4*n),

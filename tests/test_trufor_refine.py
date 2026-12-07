@@ -250,6 +250,24 @@ def test_profile_overfits_few_examples(prepared, tmp_path, monkeypatch):
     assert report["overfit_passed"] and report["geometry_passed"]
 
 
+def test_profile_compares_tiles_at_same_precision(prepared, tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from tesi_m3d import trufor_refine as cli
+    from tesi_m3d import trufor_refine_model as model_module
+    manifest, config, contract, _ = prepared
+    monkeypatch.setattr(cli, "source_model", lambda *_: (torch.nn.Identity(), {}))
+    monkeypatch.setattr(cli, "base_probability", data.base_probability)
+    mixed = lambda _device: torch.autocast(device_type="cpu", dtype=torch.bfloat16)
+    monkeypatch.setattr(cli, "autocast", mixed)
+    monkeypatch.setattr(model_module, "autocast", mixed)
+    output = tmp_path / "profile.json"
+    cli.profile(SimpleNamespace(steps=8, overfit_steps=80, output=str(output)),
+                manifest, config, contract, torch.device("cpu"))
+    report = json.loads(output.read_text())
+    assert report["precision_max_error"] > 0
+    assert report["geometry_passed"] and report["tile_max_error"] <= .005
+
+
 def test_training_budget_keeps_identity_best(prepared, tmp_path, monkeypatch):
     manifest, config, contract, cache = prepared
     config = dict(config, max_hours=1e-9)
