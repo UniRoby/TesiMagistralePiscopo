@@ -38,7 +38,7 @@ def review_slices(entry, previews):
     return sorted(z for z in selected if 0 <= z < depth), intervals
 
 
-def save_comparison(path, entry, z, masks, thresholds):
+def save_comparison(path, entry, z, masks, thresholds, modes=("2d", "context")):
     gray = np.uint8(normalized_slice(entry, z) * 255)
     base = np.repeat(gray[..., None], 3, axis=-1)
     truth = (read_slice(entry["mask"], z) != 0 if entry["mask"] else
@@ -54,7 +54,7 @@ def save_comparison(path, entry, z, masks, thresholds):
     panels[1][truth] = (0.5 * base[truth] + np.array([0, 127, 0])).astype(np.uint8)
     labels = ["CT", f"Annotation: {int(truth.sum())} pixels"]
     scores = {}
-    for mode, prediction in zip(("2d", "context"), masks):
+    for mode, prediction in zip(modes, masks):
         if prediction.shape != truth.shape:
             raise ValueError(f"Prediction/annotation shape mismatch: {entry['id']}, z={z}")
         tp, fp, fn = prediction & truth, prediction & ~truth, ~prediction & truth

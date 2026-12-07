@@ -1,0 +1,9 @@
+seed: 42
+epochs: 10
+batch_size: 16
+num_workers: 4
+lr: 0.001
+weight_decay: 0.0001
+warmup_fraction: 0.05
+max_hours: 24
+checkpoint_steps: 100
