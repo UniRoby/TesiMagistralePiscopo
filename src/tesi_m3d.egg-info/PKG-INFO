@@ -33,6 +33,8 @@ e TruFor con contesto fra slice. Preparazione dei dati, ripresa delle sessioni
 e comandi PowerShell sono descritti in
 [TruFor Pix2Pix: metodo e workflow](docs/TRUFOR_PIX2PIX_WORKFLOW.md).
 
+Il [raffinamento 3D di TruFor](docs/TRUFOR_REFINEMENT_3D.md) aggiunge una correzione voxel per voxel su patch 32x32x32, conservando il modello sorgente congelato.
+
 ## Struttura
 
 - `src/tesi_m3d/`: dataset, patch 3D, modello, loss, inferenza e metriche.

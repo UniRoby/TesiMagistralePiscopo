@@ -16,7 +16,13 @@ src/tesi_m3d/trufor.py
 src/tesi_m3d/trufor_data.py
 src/tesi_m3d/trufor_evaluation.py
 src/tesi_m3d/trufor_model.py
+src/tesi_m3d/trufor_refine.py
+src/tesi_m3d/trufor_refine_data.py
+src/tesi_m3d/trufor_refine_evaluation.py
+src/tesi_m3d/trufor_refine_model.py
+src/tesi_m3d/trufor_refine_training.py
 src/tesi_m3d/trufor_training.py
+src/tesi_m3d/trufor_visualize.py
 src/tesi_m3d.egg-info/PKG-INFO
 src/tesi_m3d.egg-info/SOURCES.txt
 src/tesi_m3d.egg-info/dependency_links.txt
@@ -30,3 +36,4 @@ tests/test_patch3d.py
 tests/test_smoke.py
 tests/test_synthetic.py
 tests/test_trufor.py
+tests/test_trufor_refine.py

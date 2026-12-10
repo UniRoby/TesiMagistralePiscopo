@@ -51,6 +51,8 @@ outputs/trufor/adapt_2d/*
 outputs/trufor/adapt_2d/validation/*
 !outputs/trufor/adapt_2d/validation/**/*.json
 !outputs/trufor/adapt_2d/validation/**/*.png
+!outputs/trufor/refine3d/cache/*.json
+!outputs/trufor/refine3d/*.json
 
 # OS
 .DS_Store

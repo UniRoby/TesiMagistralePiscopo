@@ -1,0 +1,12 @@
+{
+  "train": {
+    "volumes": 2025,
+    "hard_fallbacks": 324,
+    "base_macro_f1_099": 0.7505970848489604
+  },
+  "valid": {
+    "volumes": 50,
+    "hard_fallbacks": 0,
+    "base_macro_f1_099": 0.7937734936079123
+  }
+}
