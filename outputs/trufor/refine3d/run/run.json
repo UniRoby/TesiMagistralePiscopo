@@ -1,0 +1,10 @@
+{
+  "epoch": 10,
+  "cursor": 0,
+  "step": 5070,
+  "phase": "complete",
+  "best": 0.8599135302998061,
+  "best_epoch": 2,
+  "loss_sum": 0.0,
+  "elapsed_seconds": 3547.6811333000005
+}
