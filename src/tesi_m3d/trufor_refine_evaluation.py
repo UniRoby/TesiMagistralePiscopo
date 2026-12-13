@@ -40,11 +40,15 @@ def slice_xai(probability, mask):
 
 
 def evaluate_refiner(model, entries, device, output, identity, *, base_model=None, cache=None,
-                     expired=lambda: False, core_shape=(16, 128, 128), coordinates=None):
+                     expired=lambda: False, core_shape=(16, 128, 128), coordinates=None,
+                     preview_thresholds=None):
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
     protocol = dict(identity=identity, entries=digest([(e["id"], e["signature"]) for e in entries]),
                     core_shape=list(core_shape), xai_coordinates=coordinates)
+    if preview_thresholds is not None:
+        protocol["preview_thresholds"] = list(preview_thresholds)
+    source_threshold, refined_threshold = preview_thresholds or (.99, .99)
     path = output / "evaluation_protocol.json"
     if path.exists() and json.loads(path.read_text()) != protocol:
         raise ValueError(f"Evaluation output belongs to another protocol: {output}")
@@ -71,7 +75,7 @@ def evaluate_refiner(model, entries, device, output, identity, *, base_model=Non
             counts, base_counts = (np.zeros((3, 99), dtype=np.int64) for _ in range(2))
             preview_z = int(mask.sum(axis=(1, 2)).argmax()) if not entry["real"] else 0
             if entry["real"]:
-                preview_z = int((prior >= .99).sum(axis=(1, 2)).argmax())
+                preview_z = int((prior >= source_threshold).sum(axis=(1, 2)).argmax())
             preview = np.empty(image.shape[1:], dtype=np.float32)
             z_xai = coordinates.get(entry["id"]) if coordinates else None
             xai_plane = np.empty_like(preview) if z_xai is not None else None
@@ -84,8 +88,9 @@ def evaluate_refiner(model, entries, device, output, identity, *, base_model=Non
                 if z_xai is not None and z.start <= z_xai < z.stop:
                     xai_plane[y, x] = probability[z_xai - z.start]
             png = output / f"{key}.png"
-            save_comparison(png, entry, preview_z, [prior[preview_z] >= .99, preview >= .99],
-                            {"source": .99, "refined": .99}, modes=("source", "refined"))
+            save_comparison(png, entry, preview_z,
+                            [prior[preview_z] >= source_threshold, preview >= refined_threshold],
+                            {"source": source_threshold, "refined": refined_threshold}, modes=("source", "refined"))
             common = dict(id=entry["id"], orig_id=entry["orig_id"], kind=entry["kind"], real=entry["real"],
                           voxels=int(np.prod(entry["shape"])), preview=str(png), preview_z=preview_z)
             row = dict(**common, counts=counts.tolist(), baseline=dict(**common, counts=base_counts.tolist()))

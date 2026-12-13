@@ -131,13 +131,15 @@ def inspect_scan(directory, cache_dir, mask_dir=None):
     return result
 
 
-def prepare(metadata_dir, data_root, real_scan_root, cache_dir, output, empty_mask_policy="error"):
+def prepare(metadata_dir, data_root, real_scan_root, cache_dir, output, empty_mask_policy="error",
+            *, groups=None, external=None):
     if empty_mask_policy not in ("error", "exclude"):
         raise ValueError("empty_mask_policy must be error or exclude")
     metadata_dir = Path(metadata_dir)
-    records = read_records(metadata_dir)
-    groups = cross_generator_records(records, ["pix2pix"], ["pix2pix"])
-    # Real records come first: reject a wrong Pix2Pix root before decoding their CTs.
+    if groups is None:
+        records = read_records(metadata_dir)
+        groups = cross_generator_records(records, ["pix2pix"], ["pix2pix"])
+    # Check manipulated paths before decoding any (potentially real) CTs.
     for rows in groups.values():
         for record in rows:
             if record.is_real:
@@ -146,10 +148,10 @@ def prepare(metadata_dir, data_root, real_scan_root, cache_dir, output, empty_ma
                 first_slice = directory / "slide0000.tiff"
                 if not first_slice.is_file():
                     raise FileNotFoundError(
-                        f"Pix2Pix input missing: {first_slice.resolve()}\n"
+                        f"{'Pix2Pix' if record.mod == 'pix2pix' else record.mod} input missing: {first_slice.resolve()}\n"
                         f"Check --data-root ({Path(data_root).resolve()}): it must contain "
-                        "pix2pix/scan and pix2pix/label with slide0000.tiff in each series. "
-                        "--real-scan-root points to a separate dataset and does not verify the Pix2Pix root."
+                        f"{record.mod}/scan and {record.mod}/label with slide0000.tiff in each series. "
+                        "--real-scan-root points to a separate dataset and does not verify this root."
                     )
     with (metadata_dir / "LIDC.csv").open(newline="") as stream:
         spacing = {(r["orig_id"], r["sdir_id"]):
@@ -208,12 +210,50 @@ def prepare(metadata_dir, data_root, real_scan_root, cache_dir, output, empty_ma
             "--empty-mask-policy exclude to use a documented filtered localization dataset. "
             "Cached CTs, including empty-mask cases, will not be decoded again."
         )
+    if external is not None and not entries:
+        raise ValueError(f"Empty external test dataset after exclusions; inspect {report_path}")
     manifest = dict(version=1, entries=entries, fingerprint=digest(entries),
                     empty_mask_policy=empty_mask_policy, exclusions=exclusions)
+    if external is not None:
+        manifest["external"] = external
     atomic_json(output, manifest)
     print(f"Preparation complete: {len(entries)} volumes, {len(exclusions)} empty-mask exclusions. "
           f"Manifest: {Path(output).resolve()}", flush=True)
     return manifest
+
+
+def validate_external(manifest, source):
+    protocol = manifest.get("external", {})
+    if (protocol.get("source_manifest") != source["fingerprint"]
+            or protocol.get("generator") not in ("diffusion", "cycle")):
+        raise ValueError("External manifest does not match the source manifest/generator")
+    entries = manifest["entries"]
+    if not entries:
+        raise ValueError("Empty external test dataset")
+    protected = {e["orig_id"] for e in source["entries"] + source.get("exclusions", [])
+                 if e["split"] in ("train", "valid")}
+    for e in entries + manifest.get("exclusions", []):
+        if (e["split"] != "test" or not e["id"].startswith(protocol["generator"] + "/")
+                or e.get("real", False)):
+            raise ValueError("External evaluation requires manipulated target test CTs only")
+        if e["orig_id"] in protected:
+            raise ValueError(f"Patient leakage into external test: {e['orig_id']}")
+
+
+def prepare_external(metadata_dir, data_root, cache_dir, output, source_manifest, generator,
+                     empty_mask_policy="error"):
+    source = load_manifest(source_manifest)
+    for destination in (output, Path(output).with_suffix(".preparation.json"), cache_dir):
+        path, origin = Path(destination).resolve(), Path(source_manifest).resolve()
+        if path == origin or origin.is_relative_to(path):
+            raise ValueError("External output/cache must not overwrite the source manifest")
+    records = [r for r in read_records(metadata_dir, splits=("test",)) if r.mod == generator]
+    external = dict(generator=generator, source_manifest=source["fingerprint"])
+    candidate = dict(external=external, entries=[dict(id=f"{r.mod}/{r.img_id}",
+                     orig_id=r.orig_id, split=r.split, real=r.is_real) for r in records])
+    validate_external(candidate, source)
+    return prepare(metadata_dir, data_root, None, cache_dir, output, empty_mask_policy,
+                   groups={"test": records}, external=external)
 
 
 def load_manifest(path):

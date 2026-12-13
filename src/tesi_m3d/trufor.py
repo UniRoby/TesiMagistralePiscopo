@@ -12,7 +12,7 @@ import torch
 import yaml
 
 from .trufor_data import (SliceDataset, atomic_json, digest, file_signature, inspect_scan,
-                          load_manifest, prepare, slice_paths)
+                          load_manifest, prepare, prepare_external, slice_paths)
 from .trufor_evaluation import (autocast, evaluate_volumes, export_prediction,
                                 file_hash, metrics, select_threshold, summarize)
 from .trufor_model import build_model, localization_loss
@@ -175,6 +175,14 @@ def parser():
     p.add_argument("--output", default="outputs/trufor/manifest.json")
     p.add_argument("--empty-mask-policy", choices=("error", "exclude"), default="error",
                    help="Report all empty manipulation masks; optionally exclude them explicitly")
+    p = commands.add_parser("prepare-external", help="Prepare manipulated target test CTs only")
+    p.add_argument("--generator", choices=("diffusion", "cycle"), required=True)
+    p.add_argument("--metadata-dir", default="metadata/m3dsynth")
+    p.add_argument("--data-root", required=True)
+    p.add_argument("--source-manifest", required=True)
+    p.add_argument("--cache-dir", required=True)
+    p.add_argument("--output", required=True)
+    p.add_argument("--empty-mask-policy", choices=("error", "exclude"), default="error")
     for name in ("profile", "train", "evaluate", "predict"):
         p = commands.add_parser(name)
         p.add_argument("--upstream", default="external/TruFor")
@@ -209,6 +217,10 @@ def parser():
 
 def main(argv=None):
     args = parser().parse_args(argv)
+    if args.command == "prepare-external":
+        prepare_external(args.metadata_dir, args.data_root, args.cache_dir, args.output,
+                         args.source_manifest, args.generator, args.empty_mask_policy)
+        return
     if args.command == "prepare":
         prepare(args.metadata_dir, args.data_root, args.real_scan_root, args.cache_dir, args.output,
                 args.empty_mask_policy)

@@ -2,6 +2,9 @@
 
 Il successivo esperimento con TruFor congelato e patch di raffinamento 3D è descritto in [TRUFOR_REFINEMENT_3D.md](TRUFOR_REFINEMENT_3D.md).
 
+La valutazione dei checkpoint congelati su Diffusion è descritta in
+[TRUFOR_GENERALIZATION_DIFFUSION.md](TRUFOR_GENERALIZATION_DIFFUSION.md).
+
 Questa pipeline confronta TruFor adattato alle slice CT con la stessa rete dotata di contesto fra slice. L'obiettivo è segmentare i voxel manipolati, sia nelle aggiunte sia nelle rimozioni. La qualità sulle CT deve essere misurata: i pesi forensi originali sono stati addestrati su immagini fotografiche.
 
 ## Dati e normalizzazione

@@ -1,5 +1,8 @@
 # Raffinamento volumetrico di TruFor
 
+Per il test dei checkpoint congelati Pix2Pix su Diffusion, vedere
+[TRUFOR_GENERALIZATION_DIFFUSION.md](TRUFOR_GENERALIZATION_DIFFUSION.md).
+
 Il modello sorgente è `outputs/trufor/context/best.pt`. TruFor esamina le slice intere e produce una probabilità continua per voxel. Una piccola rete 3D riceve queste probabilità insieme alla CT e allo spacing, e impara una correzione locale. L'esperimento misura se questa correzione migliora F1 e IoU senza aumentare i falsi positivi sulle CT autentiche.
 
 ## Modello e coordinate

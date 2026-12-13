@@ -11,7 +11,13 @@ esperimenti della tesi.
 - GPU NVIDIA RTX 5060 Ti con 16 GB VRAM.
 - Dataset DICOM LIDC-IDRI già scaricato.
 - Dataset manipolato pix2pix già scaricato.
-- Diffusion e cycle non ancora disponibili.
+- Dataset manipolato Diffusion scaricato in `D:\Dataset Tesi Piscopo\diffusion\diffusion`, con directory `scan` e `label`; completezza da verificare con la preparazione.
+- Cycle non ancora disponibile.
+
+Per l'esperimento con checkpoint TruFor context e refine3d congelati su
+Pix2Pix → Diffusion, seguire [TRUFOR_GENERALIZATION_DIFFUSION.md](TRUFOR_GENERALIZATION_DIFFUSION.md).
+Le sezioni di training qui sotto descrivono anche baseline precedenti:
+questo esperimento richiede soltanto preparazione e valutazione del test target.
 
 Percorsi:
 

@@ -13,7 +13,7 @@ import yaml
 
 from .dataset import read_records
 from .trufor import restored_model, verify_inputs
-from .trufor_data import atomic_json, inspect_scan, load_manifest
+from .trufor_data import atomic_json, inspect_scan, load_manifest, validate_external
 from .trufor_evaluation import autocast, file_hash, select_threshold
 from .trufor_refine_data import (base_probability, cache_contract, checked_config,
     load_volume, patch_plan, preparation_summary, prepare_cache)
@@ -138,24 +138,39 @@ def profile(args, manifest, config, source_contract, device):
 
 
 def evaluate(args, manifest, device, base_hash):
+    external = args.command == "evaluate-external"
+    source = load_manifest(args.source_manifest) if external else manifest
+    if external:
+        validate_external(manifest, source)
     coordinates = None
     if args.xai_slice_report:
         from .trufor_refine_evaluation import slice_xai
         slice_xai(np.zeros((1, 1), dtype=np.float32), np.zeros((1, 1), dtype=bool))
         coordinates = {f"{r.mod}/{r.img_id}": r.coord_z for r in read_records(args.metadata_dir)
                        if r.split == args.split and not r.is_real}
-    model, contract = restore_refiner(args.checkpoint, manifest["fingerprint"], base_hash, device)
-    teacher, _ = source_model(args, device, manifest)
-    identity = dict(checkpoint_sha256=file_hash(args.checkpoint), manifest=manifest["fingerprint"],
+    identity = dict(checkpoint_sha256=file_hash(args.checkpoint), manifest=source["fingerprint"],
                     base_checkpoint_sha256=base_hash)
     calibration = None
     if args.split == "test":
         calibration = json.loads(Path(args.calibration).read_text())
         threshold = validate_calibration(calibration, identity)
+    preview_options = {}
+    if external:
+        source_threshold = calibration.get("source_threshold", float("nan"))
+        for value in (source_threshold, threshold):
+            if (not np.isfinite(value) or not 0 < value < 1
+                    or not np.isclose(value * 100, round(value * 100), atol=1e-5, rtol=0)):
+                raise ValueError("Invalid calibrated threshold: expected the validation grid")
+        identity = dict(identity, evaluation_manifest=manifest["fingerprint"],
+                        calibration_sha256=file_hash(args.calibration))
+        preview_options = dict(preview_thresholds=(source_threshold, threshold))
+    model, contract = restore_refiner(args.checkpoint, source["fingerprint"], base_hash, device)
+    teacher, _ = source_model(args, device, source)
     entries = [e for e in manifest["entries"] if e["split"] == args.split]
     with SessionBudget(args.session_hours) as budget:
         rows = evaluate_refiner(model, entries, device, Path(args.output) / "volumes", identity,
-                                base_model=teacher, expired=budget.expired, coordinates=coordinates)
+                                base_model=teacher, expired=budget.expired, coordinates=coordinates,
+                                **preview_options)
     if rows is None:
         print("Evaluation paused. Repeat the same evaluate command (no --resume).", flush=True)
         return
@@ -168,7 +183,8 @@ def evaluate(args, manifest, device, base_hash):
     refined_summary, base_summary = summarized(rows, threshold), summarized(baseline, source_threshold)
     gain = refined_summary["groups"]["all_fake"]["macro_f1"] - base_summary["groups"]["all_fake"]["macro_f1"]
     fp_change = (refined_summary["groups"]["real"]["false_positive_voxels"]
-                 - base_summary["groups"]["real"]["false_positive_voxels"])
+                 - base_summary["groups"]["real"]["false_positive_voxels"]
+                 if "real" in refined_summary["groups"] else None)
     if args.split == "valid":
         calibration = dict(identity=identity, split="valid", complete=True, threshold=threshold,
                            source_threshold=source_threshold, volumes=len(rows),
@@ -181,6 +197,13 @@ def evaluate(args, manifest, device, base_hash):
                                   validation_promoted=calibration["promoted"]),
                   dataset_exclusions=manifest.get("exclusions", []),
                   limitations=["Training priors are in-sample; no cross-fitting", "Test split was previously inspected"])
+    if external:
+        report.update(experiment="frozen_cross_generator", source_generator="pix2pix",
+                      target_generator=manifest["external"]["generator"],
+                      patients=len({e["orig_id"] for e in entries}),
+                      limitations=["Training priors are in-sample; no cross-fitting",
+                                   "Source and target generators share the LIDC dataset domain",
+                                   "Manipulated CTs only; authentic false positives were evaluated separately"])
     xai = [dict(id=r["id"], **r["xai_slice"]) for r in rows if "xai_slice" in r]
     if xai:
         atomic_json(Path(args.output) / "xai_slice_report.json", dict(
@@ -232,7 +255,7 @@ def predict(args, device, base_hash):
 def parser():
     root = argparse.ArgumentParser(description=__doc__)
     commands = root.add_subparsers(dest="command", required=True)
-    for name in ("prepare", "profile", "train", "evaluate", "predict"):
+    for name in ("prepare", "profile", "train", "evaluate", "evaluate-external", "predict"):
         p = commands.add_parser(name)
         p.add_argument("--base-checkpoint", default="outputs/trufor/context/best.pt")
         p.add_argument("--device", choices=("cuda", "cpu"), default="cuda")
@@ -241,22 +264,25 @@ def parser():
         p.add_argument("--manifest", default="outputs/trufor/manifest.json")
         p.add_argument("--config", default="configs/trufor_refine3d.yaml")
         p.add_argument("--session-hours", type=float, default=4)
-        if name in ("profile", "train", "evaluate", "predict"):
+        if name in ("profile", "train", "evaluate", "evaluate-external", "predict"):
             p.add_argument("--output", default=str(ROOT / ("profile.json" if name == "profile" else "run"))
-                           if name in ("profile", "train") else None, required=name == "predict")
+                           if name in ("profile", "train") else None, required=name in ("predict", "evaluate-external"))
         if name == "profile":
             p.add_argument("--steps", type=int, default=8)
             p.add_argument("--overfit-steps", type=int, default=0)
         if name == "train":
             p.add_argument("--resume", action="store_true")
             p.add_argument("--profile-check", default=str(ROOT / "profile.json"))
-        if name in ("evaluate", "predict"):
+        if name in ("evaluate", "evaluate-external", "predict"):
             p.add_argument("--checkpoint", default=str(ROOT / "run/best.pt"))
             p.add_argument("--calibration", default=str(ROOT / "valid/calibration.json"))
         if name == "evaluate":
             p.add_argument("--split", choices=("valid", "test"), required=True)
             p.add_argument("--xai-slice-report", action="store_true")
             p.add_argument("--metadata-dir", default="metadata/m3dsynth")
+        if name == "evaluate-external":
+            p.add_argument("--source-manifest", required=True)
+            p.set_defaults(split="test", xai_slice_report=False)
         if name == "predict":
             p.add_argument("--scan-dir", required=True)
             p.add_argument("--spacing-zyx", nargs=3, type=float, required=True)
@@ -284,7 +310,7 @@ def main(argv=None):
         if output.is_relative_to(cache) or cache.is_relative_to(output):
             raise ValueError("Output must be separate from the refinement cache")
     verify_inputs(manifest, [args.cache_dir, getattr(args, "output", args.cache_dir)])
-    if args.command == "evaluate":
+    if args.command in ("evaluate", "evaluate-external"):
         safe_output(args.output, manifest["entries"], args.checkpoint)
         evaluate(args, manifest, device, base_hash)
         return
