@@ -58,6 +58,7 @@ def experiment(tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "restored_model", lambda *_: (
         torch.nn.Identity(), dict(mode="context", manifest=source["fingerprint"])))
     evaluate = ["evaluate-external", "--device", "cpu", "--source-manifest", str(source_path),
+                "--metadata-dir", str(metadata),
                 "--manifest", str(manifest_path), "--base-checkpoint", str(base),
                 "--checkpoint", str(refiner), "--calibration", str(calibration),
                 "--output", str(output / "test")]
@@ -138,11 +139,71 @@ def test_external_frozen_thresholds_previews_and_resume(experiment, monkeypatch)
     assert "real" not in report["calibrated"]["groups"]
     assert report["comparison"]["real_fp_voxel_change"] is None
     assert report["identity"]["manifest"] != report["identity"]["evaluation_manifest"]
+    xai = json.loads((experiment["output"] / "test/xai_slice_report.json").read_text())
+    assert xai["eligible"] == xai["evaluated"] == 2 and xai["excluded"] == []
+    assert xai["groups"]["inj"]["n"] == xai["groups"]["rem"]["n"] == 1
+    assert xai["groups"]["all_fake"]["source"]["pointing_game"] == 1
+    assert xai["groups"]["all_fake"]["source"] == xai["groups"]["all_fake"]["refined"]
+    assert report["xai_slice"]["groups"] == xai["groups"]
+    assert len(xai["heatmaps"]) == 2
+    for item in xai["heatmaps"]:
+        with Image.open(item["preview"]) as png:
+            assert png.size == (24, 104)
+        for path in item["probabilities"].values():
+            plane = np.load(path, allow_pickle=False)
+            assert plane.shape == (4, 4) and plane.max() == pytest.approx(.98)
+    with pytest.raises(ValueError, match="another protocol"):
+        cli.main([*experiment["evaluate"], "--heatmap-cases", "diffusion/inj_1"])
     cal = json.loads(experiment["calibration"].read_text())
     cal["threshold"] = .96
     data.atomic_json(experiment["calibration"], cal)
     with pytest.raises(ValueError, match="another protocol"):
         cli.main(experiment["evaluate"])
+
+
+def test_slice_xai_thresholds_and_constant_map():
+    probability = np.zeros((9, 9), dtype=np.float32)
+    probability[4, 4] = 1
+    mask = probability.astype(bool)
+    scores = evaluation.slice_xai(probability, mask)
+    assert scores == pytest.approx({
+        "iou_0.3": 1 / 9, "iou_0.5": 1 / 5, "iou_0.7": 1., "pointing_game": 1.})
+    constant = evaluation.slice_xai(np.ones_like(probability), mask)
+    assert all(v == 0 for v in constant.values())
+
+
+def test_xai_exclusions_and_empty_groups(tmp_path, monkeypatch):
+    entries = [dict(id=name, orig_id=name, real=False, kind="inj", signature=name,
+                    shape=[1, 9, 9], spacing=[1, 1, 1]) for name in ("valid", "missing", "outside", "empty")]
+    mask = np.zeros((1, 9, 9), dtype=bool)
+    mask[0, 4, 4] = True
+    image = mask.astype(np.float32)
+    monkeypatch.setattr(evaluation, "load_volume", lambda e: (
+        image, np.zeros_like(mask) if e["id"] == "empty" else mask))
+    monkeypatch.setattr(evaluation, "base_probability", lambda *_: image)
+    monkeypatch.setattr(evaluation, "save_comparison", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(evaluation, "refine_tiles", lambda *_: iter([
+        ((slice(0, 1), slice(0, 9), slice(0, 9)), image)]))
+    rows = evaluation.evaluate_refiner(None, entries, torch.device("cpu"), tmp_path / "evaluation", {},
+        base_model=True, coordinates={"valid": 0, "outside": 2, "empty": 0})
+    summary = evaluation.summarize_xai(rows)
+    assert summary["evaluated"] == 1 and summary["eligible"] == 4
+    assert {r["reason"] for r in summary["excluded"]} == {
+        "missing_coord_z", "coord_z_outside_volume", "empty_mask_on_coord_z"}
+    assert summary["groups"]["rem"] == dict(n=0, source=None, refined=None)
+    all_excluded = evaluation.summarize_xai(rows[1:])
+    assert all_excluded["evaluated"] == 0 and all_excluded["groups"]["all_fake"]["source"] is None
+
+
+def test_xai_means_weight_each_ct_equally():
+    keys = ("iou_0.3", "iou_0.5", "iou_0.7", "pointing_game")
+    rows = [dict(id=str(i), orig_id="same_patient", real=False, kind=kind,
+                 xai_slice=dict(z=0, source=dict.fromkeys(keys, value), refined=dict.fromkeys(keys, 1.)))
+            for i, (kind, value) in enumerate((("inj", 0.), ("inj", 1.), ("rem", 1.)))]
+    groups = evaluation.summarize_xai(rows)["groups"]
+    assert groups["all_fake"]["source"]["pointing_game"] == pytest.approx(2 / 3)
+    assert groups["inj"]["source"]["iou_0.5"] == .5
+    assert groups["all_fake"]["refined"]["iou_0.7"] == 1.
 
 
 @pytest.mark.parametrize("broken", ["calibration", "source_threshold", "refined_threshold", "refiner", "context", "target_split", "target_source"])

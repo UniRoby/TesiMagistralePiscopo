@@ -113,7 +113,10 @@ può richiedere tempo anche senza utilizzo della GPU. Attendere `Preparation
 complete`. Una preparazione interrotta si rilancia con lo stesso comando:
 riutilizza le informazioni delle CT già presenti nella cache dei percentili.
 
-Valutare context e refine3d insieme:
+Valutare context e refine3d insieme, con metriche XAI e heatmap nella stessa
+inferenza. Il comando OOD abilita XAI automaticamente; il flag esplicito qui
+sotto documenta il protocollo. Occorre SciPy, incluso nell'extra esistente
+`.[train]`. La verifica della dipendenza avviene prima dell'inferenza.
 
 ```powershell
 python -m tesi_m3d.trufor_refine evaluate-external `
@@ -122,7 +125,8 @@ python -m tesi_m3d.trufor_refine evaluate-external `
   --base-checkpoint outputs/trufor/context/best.pt `
   --checkpoint outputs/trufor/refine3d/run/best.pt `
   --calibration outputs/trufor/refine3d/valid/calibration.json `
-  --output outputs/trufor/generalization/diffusion/test `
+  --output outputs/trufor/generalization/diffusion/test_xai `
+  --xai-slice-report `
   --session-hours 4
 
 if ($LASTEXITCODE -ne 0) { throw 'Valutazione Diffusion fallita: leggere il primo errore.' }
@@ -136,6 +140,54 @@ riutilizzate. Il limite viene controllato fra CT e una CT lunga può superarlo.
 Non cambiare checkpoint, manifest, calibrazione o dati durante una ripresa.
 Un output appartenente a un altro protocollo viene rifiutato.
 
+La directory `test_xai` evita di mescolare questo protocollo con un'eventuale
+valutazione precedente senza XAI. Il manifest target già preparato si riusa.
+Le vecchie statistiche volumetriche non contengono le mappe necessarie alle
+nuove metriche: se l'inferenza senza XAI è già stata eseguita, occorre una nuova
+esecuzione. Le riprese di `test_xai` invece conservano anche i risultati XAI e
+le heatmap già completati.
+
+### Metriche sulla slice annotata e heatmap
+
+Per ogni CT manipolata si usa esclusivamente la slice `coord_z` dei CSV, dopo
+l'inferenza sull'intero volume. Per entrambi i modelli la mappa continua viene
+filtrata con gaussiana `sigma=max(1,0.03*max(H,W))`, poi normalizzata min-max con
+denominatore `max-min+1e-8`, secondo la stessa funzione già usata su Pix2Pix.
+Si calcolano IoU della mappa binarizzata a 0,3/0,5/0,7 e Pointing Game, pari a 1
+quando il massimo della mappa cade nella maschera, altrimenti 0. I massimi a pari
+merito seguono il primo indice restituito da argmax; una mappa costante non è
+evidenza di localizzazione anche se quel punto cade casualmente nella maschera.
+
+Le medie sono macro per CT, complessive e separate per aggiunte/rimozioni.
+Pointing Game è salvato come frazione [0,1], da moltiplicare per 100 per esprimerlo
+in percentuale. Si registrano denominatore ed esclusioni per coordinate
+mancanti, coordinate fuori volume o maschera vuota su `coord_z`. Non si cerca una
+slice alternativa più favorevole; la CT resta inclusa nelle metriche volumetriche.
+Un gruppo senza casi XAI validi ha medie `null`.
+
+Le soglie operative restano 0,99 per context e 0,97 per refine3d. Lo smoothing,
+la normalizzazione XAI e le soglie 0,3/0,5/0,7 non modificano la segmentazione.
+
+Per limitare spazio e scritture si salvano heatmap di una sola slice per un
+massimo predefinito di sei CT: i primi tre ID di aggiunta e i primi tre di
+rimozione, ordinati lessicograficamente. La selezione è indipendente dai risultati;
+non garantisce di includere sia successi sia errori. Le figure non costituiscono
+un campione rappresentativo delle prestazioni. Una CT selezionata senza slice
+XAI valida è registrata tra le esclusioni e non produce heatmap.
+
+Per specificare altri casi, aggiungere al comando, prima di iniziare:
+
+```powershell
+--heatmap-cases diffusion/inj_123 diffusion/rem_456
+```
+
+Gli ID qui sopra sono esempi: sostituirli con ID presenti nel manifest di test.
+Le figure affiancano CT, maschera, probabilità originali e mappe XAI di entrambi
+i modelli, con scala cromatica comune [0,1]. Per le sole CT selezionate si
+conservano anche due array `.npy` float32 delle probabilità sulla slice, utili
+a ricreare le figure. Non si salvano mappe complete della CT. La selezione delle
+heatmap è parte del protocollo di ripresa e non va cambiata nella stessa directory.
+
 ## Output e lettura dei risultati per la tesi
 
 Tutti i nuovi file si trovano sotto `outputs/trufor/generalization/diffusion/`:
@@ -143,9 +195,11 @@ Tutti i nuovi file si trovano sotto `outputs/trufor/generalization/diffusion/`:
 - `manifest.preparation.json`: conteggi ed eventuali esclusioni diagnosticate.
 - `manifest.json`: CT incluse e riferimento al manifest sorgente.
 - `cache/`: informazioni riutilizzabili su percentili e annotazioni.
-- `test/volumes/evaluation_protocol.json`: identità dell'inferenza e soglie delle anteprime.
-- `test/volumes/*.json` e `*.png`: conteggi per CT e confronto visivo appaiato.
-- `test/report.json`: risultato completo, scritto solo quando tutte le CT sono state valutate.
+- `test_xai/volumes/evaluation_protocol.json`: identità, coordinate XAI, casi heatmap e soglie delle anteprime.
+- `test_xai/volumes/*.json` e `*.png`: conteggi per CT e confronto visivo appaiato.
+- `test_xai/volumes/*-heatmaps.png` e `*-slice.npy`: heatmap e probabilità della sola slice selezionata.
+- `test_xai/xai_slice_report.json`: metriche XAI per CT, medie per gruppo, denominatori, esclusioni e riferimenti alle heatmap.
+- `test_xai/report.json`: risultato completo, con riepilogo XAI, scritto solo quando tutte le CT sono state valutate.
 
 Nel report, `baseline` indica context e `calibrated` indica refine3d alle soglie
 congelate Pix2Pix. Le medie macro di F1 e IoU sono calcolate per CT manipolata;

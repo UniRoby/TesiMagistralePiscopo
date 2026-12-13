@@ -10,7 +10,7 @@ from .trufor_data import atomic_json, digest
 from .trufor_evaluation import summarize, threshold_counts
 from .trufor_refine_data import base_probability, case_directory, load_volume
 from .trufor_refine_model import refine_tiles
-from .trufor_visualize import save_comparison
+from .trufor_visualize import save_comparison, save_heatmaps
 
 
 def summarized(rows, threshold):
@@ -24,13 +24,17 @@ def summarized(rows, threshold):
     return result
 
 
-def slice_xai(probability, mask):
+def xai_heatmap(probability):
     try:
         from scipy.ndimage import gaussian_filter
     except ImportError as exc:
         raise ImportError("--xai-slice-report requires scipy; install the existing .[train] extra") from exc
     heatmap = gaussian_filter(probability.astype(np.float32), sigma=max(1., max(probability.shape) * .03))
-    heatmap = (heatmap - heatmap.min()) / (heatmap.max() - heatmap.min() + 1e-8)
+    return (heatmap - heatmap.min()) / (heatmap.max() - heatmap.min() + 1e-8)
+
+
+def slice_xai(probability, mask):
+    heatmap = xai_heatmap(probability)
     values = {}
     for threshold in (.3, .5, .7):
         predicted = heatmap >= threshold
@@ -39,15 +43,34 @@ def slice_xai(probability, mask):
     return values
 
 
+def summarize_xai(rows):
+    fake = [r for r in rows if not r["real"]]
+    included = [dict(id=r["id"], orig_id=r["orig_id"], kind=r["kind"], **r["xai_slice"])
+                for r in fake if "xai_slice" in r]
+    excluded = [dict(id=r["id"], reason=r.get("xai_exclusion", "missing_xai_result"))
+                for r in fake if "xai_slice" not in r]
+    groups = {}
+    for kind in ("all_fake", "inj", "rem"):
+        selected = [r for r in included if kind == "all_fake" or r["kind"] == kind]
+        groups[kind] = dict(n=len(selected), **{mode: {
+            key: float(np.mean([r[mode][key] for r in selected]))
+            for key in ("iou_0.3", "iou_0.5", "iou_0.7", "pointing_game")
+        } if selected else None for mode in ("source", "refined")})
+    return dict(aggregation="macro per manipulated CT on coord_z; pointing_game is a fraction in [0,1]",
+                eligible=len(fake), evaluated=len(included), excluded=excluded, groups=groups, volumes=included)
+
+
 def evaluate_refiner(model, entries, device, output, identity, *, base_model=None, cache=None,
                      expired=lambda: False, core_shape=(16, 128, 128), coordinates=None,
-                     preview_thresholds=None):
+                     preview_thresholds=None, heatmap_cases=()):
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
     protocol = dict(identity=identity, entries=digest([(e["id"], e["signature"]) for e in entries]),
                     core_shape=list(core_shape), xai_coordinates=coordinates)
     if preview_thresholds is not None:
         protocol["preview_thresholds"] = list(preview_thresholds)
+    if coordinates is not None:
+        protocol.update(xai_version=2, heatmap_cases=sorted(heatmap_cases))
     source_threshold, refined_threshold = preview_thresholds or (.99, .99)
     path = output / "evaluation_protocol.json"
     if path.exists() and json.loads(path.read_text()) != protocol:
@@ -77,7 +100,17 @@ def evaluate_refiner(model, entries, device, output, identity, *, base_model=Non
             if entry["real"]:
                 preview_z = int((prior >= source_threshold).sum(axis=(1, 2)).argmax())
             preview = np.empty(image.shape[1:], dtype=np.float32)
-            z_xai = coordinates.get(entry["id"]) if coordinates else None
+            z_xai = coordinates.get(entry["id"]) if coordinates is not None else None
+            xai_exclusion = None
+            if coordinates is not None and not entry["real"]:
+                if z_xai is None:
+                    xai_exclusion = "missing_coord_z"
+                elif not 0 <= z_xai < len(mask):
+                    xai_exclusion = "coord_z_outside_volume"
+                elif not mask[z_xai].any():
+                    xai_exclusion = "empty_mask_on_coord_z"
+                if xai_exclusion:
+                    z_xai = None
             xai_plane = np.empty_like(preview) if z_xai is not None else None
             for slices, probability in refine_tiles(model, image, prior, entry["spacing"], device, core_shape):
                 counts += threshold_counts(probability, mask[slices])
@@ -94,9 +127,22 @@ def evaluate_refiner(model, entries, device, output, identity, *, base_model=Non
             common = dict(id=entry["id"], orig_id=entry["orig_id"], kind=entry["kind"], real=entry["real"],
                           voxels=int(np.prod(entry["shape"])), preview=str(png), preview_z=preview_z)
             row = dict(**common, counts=counts.tolist(), baseline=dict(**common, counts=base_counts.tolist()))
-            if z_xai is not None and not entry["real"] and 0 <= z_xai < len(mask) and mask[z_xai].any():
+            if xai_exclusion:
+                row["xai_exclusion"] = xai_exclusion
+            if z_xai is not None and not entry["real"]:
                 row["xai_slice"] = dict(z=z_xai, source=slice_xai(prior[z_xai], mask[z_xai]),
                                         refined=slice_xai(xai_plane, mask[z_xai]))
+                if entry["id"] in heatmap_cases:
+                    heatmap_path = output / f"{key}-heatmaps.png"
+                    save_heatmaps(heatmap_path, entry, z_xai, image[z_xai], mask[z_xai],
+                                  [prior[z_xai], xai_plane],
+                                  [xai_heatmap(prior[z_xai]), xai_heatmap(xai_plane)])
+                    arrays = {}
+                    for mode, plane in (("source", prior[z_xai]), ("refined", xai_plane)):
+                        array_path = output / f"{key}-{mode}-slice.npy"
+                        np.save(array_path, plane, allow_pickle=False)
+                        arrays[mode] = str(array_path)
+                    row["heatmaps"] = dict(z=z_xai, preview=str(heatmap_path), probabilities=arrays)
             atomic_json(destination, row)
             del image, mask, prior
         rows.append(row)

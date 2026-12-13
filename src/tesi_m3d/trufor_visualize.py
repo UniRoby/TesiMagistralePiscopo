@@ -76,6 +76,29 @@ def save_comparison(path, entry, z, masks, thresholds, modes=("2d", "context")):
     return dict(z=z, annotation_pixels=int(truth.sum()), **scores)
 
 
+def save_heatmaps(path, entry, z, image, mask, probabilities, heatmaps):
+    """Native slice panels with a shared [0,1] hot scale, separate from binary masks."""
+    gray = np.uint8(image * 255)
+    base = np.repeat(gray[..., None], 3, axis=-1)
+    truth = base.copy()
+    truth[mask] = (0.5 * base[mask] + np.array([0, 127, 0])).astype(np.uint8)
+    def color(values):
+        return np.uint8(np.clip(np.stack([3 * values, 3 * values - 1, 3 * values - 2], axis=-1), 0, 1) * 255)
+    panels = [base, truth] + [color(p) for p in probabilities + heatmaps]
+    labels = ["CT", "GT (green)", "context P", "refined P", "context XAI", "refined XAI"]
+    height, width = gray.shape
+    canvas = Image.new("RGB", (6 * width, height + 100), "black")
+    draw = ImageDraw.Draw(canvas)
+    draw.text((8, 3), f"{entry['id']} | z={z} | P=raw probability; XAI=smoothed, min-max", fill="white")
+    for index, (panel, label) in enumerate(zip(panels, labels)):
+        canvas.paste(Image.fromarray(panel), (index * width, 45))
+        draw.text((index * width + 4, 23), label, fill="white")
+    ramp = np.repeat(np.linspace(0, 1, 6 * width, dtype=np.float32)[None], 12, axis=0)
+    canvas.paste(Image.fromarray(color(ramp)), (0, height + 55))
+    draw.text((4, height + 72), "0 black -> red -> yellow -> white 1 (shared scale)", fill="white")
+    canvas.save(path)
+
+
 def visualize(args):
     manifest = load_manifest(args.manifest)
     entries = {e["id"]: e for e in manifest["entries"]}

@@ -17,7 +17,7 @@ from .trufor_data import atomic_json, inspect_scan, load_manifest, validate_exte
 from .trufor_evaluation import autocast, file_hash, select_threshold
 from .trufor_refine_data import (base_probability, cache_contract, checked_config,
     load_volume, patch_plan, preparation_summary, prepare_cache)
-from .trufor_refine_evaluation import evaluate_refiner, summarized, validate_calibration
+from .trufor_refine_evaluation import evaluate_refiner, summarized, summarize_xai, validate_calibration
 from .trufor_refine_model import CORE, HALO, PATCH, Refiner3D, crop, refine_tiles
 from .trufor_refine_training import batch_loss, restore_refiner, train_refiner
 from .trufor_training import SessionBudget, seed_everything
@@ -142,12 +142,22 @@ def evaluate(args, manifest, device, base_hash):
     source = load_manifest(args.source_manifest) if external else manifest
     if external:
         validate_external(manifest, source)
+    entries = [e for e in manifest["entries"] if e["split"] == args.split]
+    ids = {e["id"] for e in entries if not e["real"]}
+    heatmap_cases = args.heatmap_cases
+    if heatmap_cases is None:
+        heatmap_cases = [case for kind in ("inj", "rem") for case in sorted(
+            e["id"] for e in entries if e["kind"] == kind)[:3]] if external else []
+    if set(heatmap_cases) - ids:
+        raise ValueError("Heatmap cases must belong to the manipulated evaluation split")
+    if heatmap_cases and not args.xai_slice_report:
+        raise ValueError("Heatmaps require --xai-slice-report")
     coordinates = None
     if args.xai_slice_report:
         from .trufor_refine_evaluation import slice_xai
         slice_xai(np.zeros((1, 1), dtype=np.float32), np.zeros((1, 1), dtype=bool))
         coordinates = {f"{r.mod}/{r.img_id}": r.coord_z for r in read_records(args.metadata_dir)
-                       if r.split == args.split and not r.is_real}
+                       if r.split == args.split and f"{r.mod}/{r.img_id}" in ids}
     identity = dict(checkpoint_sha256=file_hash(args.checkpoint), manifest=source["fingerprint"],
                     base_checkpoint_sha256=base_hash)
     calibration = None
@@ -166,11 +176,10 @@ def evaluate(args, manifest, device, base_hash):
         preview_options = dict(preview_thresholds=(source_threshold, threshold))
     model, contract = restore_refiner(args.checkpoint, source["fingerprint"], base_hash, device)
     teacher, _ = source_model(args, device, source)
-    entries = [e for e in manifest["entries"] if e["split"] == args.split]
     with SessionBudget(args.session_hours) as budget:
         rows = evaluate_refiner(model, entries, device, Path(args.output) / "volumes", identity,
                                 base_model=teacher, expired=budget.expired, coordinates=coordinates,
-                                **preview_options)
+                                heatmap_cases=heatmap_cases, **preview_options)
     if rows is None:
         print("Evaluation paused. Repeat the same evaluate command (no --resume).", flush=True)
         return
@@ -204,11 +213,14 @@ def evaluate(args, manifest, device, base_hash):
                       limitations=["Training priors are in-sample; no cross-fitting",
                                    "Source and target generators share the LIDC dataset domain",
                                    "Manipulated CTs only; authentic false positives were evaluated separately"])
-    xai = [dict(id=r["id"], **r["xai_slice"]) for r in rows if "xai_slice" in r]
-    if xai:
+    if args.xai_slice_report:
+        xai = summarize_xai(rows)
         atomic_json(Path(args.output) / "xai_slice_report.json", dict(
-            protocol="coord_z only; gaussian sigma=0.03*max(H,W), min-max normalization; not volumetric IoU",
-            split=args.split, identity=identity, volumes=xai))
+            protocol="coord_z only; gaussian sigma=max(1,0.03*max(H,W)), min-max normalization; not volumetric IoU",
+            split=args.split, identity=identity, complete=True, **xai,
+            heatmaps=[dict(id=r["id"], **r["heatmaps"]) for r in rows if "heatmaps" in r]))
+        report["xai_slice"] = dict(report="xai_slice_report.json", evaluated=xai["evaluated"],
+                                  excluded=len(xai["excluded"]), groups=xai["groups"])
     atomic_json(Path(args.output) / "report.json", report)
     print(json.dumps(report["comparison"], indent=2), flush=True)
 
@@ -278,11 +290,13 @@ def parser():
             p.add_argument("--calibration", default=str(ROOT / "valid/calibration.json"))
         if name == "evaluate":
             p.add_argument("--split", choices=("valid", "test"), required=True)
+        if name in ("evaluate", "evaluate-external"):
             p.add_argument("--xai-slice-report", action="store_true")
             p.add_argument("--metadata-dir", default="metadata/m3dsynth")
+            p.add_argument("--heatmap-cases", nargs="+", help="Case IDs; external default: first 3 inj and 3 rem IDs")
         if name == "evaluate-external":
             p.add_argument("--source-manifest", required=True)
-            p.set_defaults(split="test", xai_slice_report=False)
+            p.set_defaults(split="test", xai_slice_report=True)
         if name == "predict":
             p.add_argument("--scan-dir", required=True)
             p.add_argument("--spacing-zyx", nargs=3, type=float, required=True)
