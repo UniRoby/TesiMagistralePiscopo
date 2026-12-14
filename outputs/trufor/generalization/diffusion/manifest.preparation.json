@@ -1,0 +1,11 @@
+{
+  "status": "complete",
+  "empty_mask_policy": "error",
+  "counts": {
+    "test": {
+      "included": 672,
+      "empty_masks": 0
+    }
+  },
+  "exclusions": []
+}
