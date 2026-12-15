@@ -58,3 +58,9 @@ outputs/trufor/adapt_2d/validation/*
 .DS_Store
 
 docs/metadata.csv
+
+# Local experiment guides and thesis writing notes
+/docs/LAB_WORKFLOW.md
+/docs/TRUFOR_GENERALIZATION_DIFFUSION.md
+/docs/TRUFOR_PIX2PIX_WORKFLOW.md
+/docs/TRUFOR_REFINEMENT_3D.md

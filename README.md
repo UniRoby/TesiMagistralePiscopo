@@ -5,11 +5,9 @@ ispirata a *Localization of Synthetic Manipulations in Western Blot Images* e
 valutata sul dataset M3Dsynth.
 
 Il branch `truFor-custom` aggiunge il confronto fra TruFor 2D adattato a Pix2Pix
-e TruFor con contesto fra slice. Preparazione dei dati, ripresa delle sessioni
-e comandi PowerShell sono descritti in
-[TruFor Pix2Pix: metodo e workflow](docs/TRUFOR_PIX2PIX_WORKFLOW.md).
+e TruFor con contesto fra slice.
 
-Il [raffinamento 3D di TruFor](docs/TRUFOR_REFINEMENT_3D.md) aggiunge una correzione voxel per voxel su patch 32x32x32, conservando il modello sorgente congelato.
+Il raffinamento 3D di TruFor aggiunge una correzione voxel per voxel su patch 32x32x32, conservando il modello sorgente congelato.
 
 ## Struttura
 
@@ -18,7 +16,6 @@ Il [raffinamento 3D di TruFor](docs/TRUFOR_REFINEMENT_3D.md) aggiunge una correz
 - `configs/`: esperimenti cross-generator e baseline leave-generator-out.
 - `scripts/`: training sintetico, conversione LIDC e altri entrypoint.
 - `tests/`: test eseguibili senza il dataset medico.
-- `docs/LAB_WORKFLOW.md`: procedura completa per il PC Windows del laboratorio.
 
 ## Setup Windows con Conda
 
